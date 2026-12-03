@@ -807,9 +807,30 @@ mod tests {
                 .unwrap(),
         );
         let candidates = [
-            named("one", "1", "alpha beta"),
-            named("two", "2", "alpha beta gamma"),
-            named("three", "3", "beta gamma"),
+            Candidate::builder("one", "1")
+                .partition("global")
+                .issue("CVE-2024-1")
+                .purl("pkg:generic/widget@1?arch=x86")
+                .unwrap()
+                .subject_name("alpha beta")
+                .build()
+                .unwrap(),
+            Candidate::builder("two", "2")
+                .partition("global")
+                .issue("CVE-2024-1")
+                .purl("pkg:generic/widget@1?arch=x86&os=linux")
+                .unwrap()
+                .subject_name("alpha beta gamma")
+                .build()
+                .unwrap(),
+            Candidate::builder("three", "3")
+                .partition("global")
+                .issue("CVE-2024-1")
+                .purl("pkg:generic/widget@1?arch=arm&os=linux")
+                .unwrap()
+                .subject_name("beta gamma")
+                .build()
+                .unwrap(),
         ];
 
         let result = engine.cluster(&candidates).unwrap();

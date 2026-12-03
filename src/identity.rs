@@ -506,6 +506,18 @@ impl SubjectId {
         }
     }
 
+    /// Returns `true` when this structured subject carries a concrete version.
+    ///
+    /// PURLs return `true` for any explicit version. CPE names return `true` only
+    /// when the version component is a concrete value, not ANY (`*`) or NA (`-`).
+    #[must_use]
+    pub fn has_version(&self) -> bool {
+        match self {
+            Self::Purl(value) => value.version().is_some(),
+            Self::Cpe(value) => value.version().is_some(),
+        }
+    }
+
     pub(crate) fn version(&self) -> Option<&str> {
         match self {
             Self::Purl(value) => value.version(),

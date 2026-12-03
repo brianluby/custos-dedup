@@ -16,6 +16,9 @@ Versioning.
 
 ### Fixed
 
+- Require a concrete subject version for exact correlation keys and automatic
+  correlation; a shared issue on a versionless PURL/CPE coordinate no longer
+  auto-merges.
 - Normalize Unicode titlecase characters consistently in fuzzy text evidence.
 - Make README examples directly compilable outside rustdoc.
 

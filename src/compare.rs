@@ -407,6 +407,9 @@ impl Deduplicator {
         let mut keys = Vec::new();
         for issue in candidate.issue_ids() {
             for subject in candidate.subject_ids() {
+                if !subject.has_version() {
+                    continue;
+                }
                 keys.push(CorrelationKey::for_issue_subject(
                     candidate.partition(),
                     candidate.kind(),
@@ -598,6 +601,7 @@ struct Evidence {
     exact_subject: bool,
     coordinate_match: bool,
     compatible_coordinate_match: bool,
+    versioned_subject: bool,
     subject_detail_conflict: bool,
     subject_conflict: bool,
     cross_kind_subjects: bool,
@@ -620,6 +624,8 @@ impl Evidence {
         let coordinate_match = coordinates_intersect(left.subject_ids(), right.subject_ids());
         let compatible_coordinate_match =
             compatible_coordinates_intersect(left.subject_ids(), right.subject_ids());
+        let versioned_subject =
+            compatible_versioned_subjects_intersect(left.subject_ids(), right.subject_ids());
         let subject_detail_conflict = coordinate_match && !compatible_coordinate_match;
         let comparable_subject_kinds = left.subject_ids().iter().any(|left_subject| {
             right
@@ -655,6 +661,7 @@ impl Evidence {
             exact_subject,
             coordinate_match,
             compatible_coordinate_match,
+            versioned_subject,
             subject_detail_conflict,
             subject_conflict,
             cross_kind_subjects,
@@ -697,6 +704,7 @@ impl Evidence {
             && self.subject_name.get() > 0
             && self.subject_name >= config.subject_similarity_threshold();
         let auto_eligible = self.shared_issue
+            && self.versioned_subject
             && !self.cross_kind_subjects
             && self.version_relation != SignalKind::Different
             && !self.subject_detail_conflict
@@ -806,6 +814,17 @@ fn compatible_coordinates_intersect(left: &[SubjectId], right: &[SubjectId]) -> 
     })
 }
 
+fn compatible_versioned_subjects_intersect(left: &[SubjectId], right: &[SubjectId]) -> bool {
+    left.iter().any(|left_subject| {
+        right.iter().any(|right_subject| {
+            left_subject.has_version()
+                && right_subject.has_version()
+                && left_subject.kind_tag() == right_subject.kind_tag()
+                && left_subject.coordinate() == right_subject.coordinate()
+                && left_subject.details_compatible(right_subject)
+        })
+    })
+}
 fn best_similarity(left: &[&str], right: &[&str]) -> (Score, bool) {
     let mut best = Score::from_valid(0);
     let mut compared = false;
@@ -1297,7 +1316,7 @@ mod tests {
     }
 
     #[test]
-    fn strong_subject_name_similarity_enables_automatic_duplicate_without_a_structured_subject() {
+    fn strong_subject_name_without_a_versioned_subject_requires_review() {
         let engine = Deduplicator::default();
         let left = Candidate::builder("one", "1")
             .partition("repo:example")
@@ -1315,7 +1334,7 @@ mod tests {
             .unwrap();
 
         let comparison = engine.compare(&left, &right);
-        assert_eq!(comparison.decision(), Decision::Duplicate);
+        assert_eq!(comparison.decision(), Decision::Review);
         assert_eq!(comparison.method(), MatchMethod::Fuzzy);
     }
 

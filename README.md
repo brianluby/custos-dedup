@@ -147,6 +147,12 @@ anchor, and no conflicting concrete structured details such as versions, PURL
 qualifiers, subpaths, or CPE attributes. A detail conflict can still be surfaced
 for review, but it is never auto-merged.
 
+Automatic correlation requires a shared issue and a shared structured subject
+with a concrete version. A shared issue on a versionless coordinate (for
+example, `pkg:cargo/widget` or a CPE name with version `*`) never auto-merges;
+it can be surfaced as `Review` when other evidence supports it. Versionless
+subjects do not create exact correlation keys.
+
 ## Conservative defaults
 
 `Config::default()` uses:
