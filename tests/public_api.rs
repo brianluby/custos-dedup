@@ -1,6 +1,6 @@
 use custos_dedup::{
     Candidate, ClusterError, Config, Decision, Deduplicator, MatchMethod, NormalizedCpe,
-    NormalizedPurl, OccurrenceKey, SignalField, SignalKind,
+    NormalizedPurl, OccurrenceKey, Score, SignalField, SignalKind,
 };
 
 fn purl_finding(
@@ -223,4 +223,77 @@ fn occurrence_key_string_round_trip_and_rejects_invalid_prefix() {
     let round_tripped: OccurrenceKey = key.to_string().parse().unwrap();
     assert_eq!(round_tripped, key);
     assert!("corr:v1:deadbeef".parse::<OccurrenceKey>().is_err());
+}
+
+#[test]
+fn versionless_purls_do_not_create_exact_keys() {
+    let engine = Deduplicator::default();
+    let left = Candidate::builder("scanner-a", "1")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("CVE-2025-1234")
+        .purl("pkg:npm/lodash")
+        .unwrap()
+        .build()
+        .unwrap();
+    let right = Candidate::builder("scanner-b", "2")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("CVE-2025-1234")
+        .purl("pkg:npm/lodash")
+        .unwrap()
+        .build()
+        .unwrap();
+
+    assert!(engine.correlation_keys(&left).is_empty());
+    assert!(engine.correlation_keys(&right).is_empty());
+}
+
+#[test]
+fn versionless_purls_with_matching_text_require_review() {
+    let engine = Deduplicator::default();
+    let left = Candidate::builder("scanner-a", "1")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("CVE-2025-1234")
+        .purl("pkg:npm/lodash")
+        .unwrap()
+        .subject_name("lodash")
+        .title("Prototype pollution in lodash")
+        .build()
+        .unwrap();
+    let right = Candidate::builder("scanner-b", "2")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("cve-2025-1234")
+        .purl("pkg:npm/lodash")
+        .unwrap()
+        .subject_name("lodash")
+        .title("Prototype pollution in lodash")
+        .build()
+        .unwrap();
+
+    let comparison = engine.compare(&left, &right);
+    assert_eq!(comparison.decision(), Decision::Review);
+    assert_ne!(comparison.method(), MatchMethod::ExactCorrelation);
+}
+
+#[test]
+fn versioned_purls_still_exact_correlate() {
+    let engine = Deduplicator::default();
+    let left = Candidate::builder("scanner-a", "1")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("CVE-2025-1234")
+        .purl("pkg:npm/lodash@4.17.20")
+        .unwrap()
+        .build()
+        .unwrap();
+    let right = Candidate::builder("scanner-b", "2")
+        .partition("sbom-target:ordinary-sbom")
+        .issue("cve-2025-1234")
+        .purl("pkg:npm/lodash@4.17.20")
+        .unwrap()
+        .build()
+        .unwrap();
+
+    let comparison = engine.compare(&left, &right);
+    assert_eq!(comparison.decision(), Decision::Duplicate);
+    assert_eq!(comparison.method(), MatchMethod::ExactCorrelation);
+    assert_eq!(comparison.score(), Some(Score::MAX));
 }

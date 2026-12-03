@@ -1318,4 +1318,27 @@ mod tests {
         assert_eq!(comparison.decision(), Decision::Duplicate);
         assert_eq!(comparison.method(), MatchMethod::Fuzzy);
     }
+
+    #[test]
+    fn versionless_purls_with_matching_affected_version_require_review() {
+        let engine = Deduplicator::default();
+        let left = Candidate::builder("one", "1")
+            .partition("sbom-target:ordinary-sbom")
+            .issue("CVE-2024-3094")
+            .purl("pkg:cargo/widget")
+            .unwrap()
+            .affected_version("1.2.3")
+            .build()
+            .unwrap();
+        let right = Candidate::builder("two", "2")
+            .partition("sbom-target:ordinary-sbom")
+            .issue("CVE-2024-3094")
+            .purl("pkg:cargo/widget")
+            .unwrap()
+            .affected_version("1.2.3")
+            .build()
+            .unwrap();
+
+        assert_eq!(engine.compare(&left, &right).decision(), Decision::Review);
+    }
 }
